@@ -326,7 +326,7 @@ void nes_renderframe(bool draw_flag) /* nesx: the frontend runs frames */
    mapintf_t *mapintf = nes.mmc->intf;
    int in_vblank = 0;
 
-   uint8 scanline[NES_SCREEN_WIDTH+16];
+   uint8 scanline[NES_SCREEN_WIDTH+16] __attribute__((aligned(4))); /* nesx: the PPU stores words at scanline + 8 */
 
    while (262 != nes.scanline)
    {
