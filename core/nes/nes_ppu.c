@@ -205,6 +205,11 @@ uint8 *ppu_getpage(int page)
    return ppu.page[page];
 }
 
+/* nesx: the sprite lines (see oam_rebuild) */
+static uint8 oam_line[240][PPU_MAXSPRITE];
+static uint8 oam_n[240];
+static bool oam_dirty = true;
+
 static void mem_trash(uint8 *buffer, int length)
 {
    int i;
@@ -218,6 +223,7 @@ void ppu_reset(int reset_type)
 {
    if (HARD_RESET == reset_type)
       mem_trash(ppu.oam, 256);
+      oam_dirty = true; /* nesx */
 
    ppu.ctrl0 = 0;
    ppu.ctrl1 = PPU_CTRL1F_OBJON | PPU_CTRL1F_BGON;
@@ -258,6 +264,7 @@ static void ppu_oamdma(uint8 value)
    do
    {
       ppu.oam[oam_loc++] = nes6502_getbyte(cpu_address++);
+      oam_dirty = true; /* nesx */
    }
    while (oam_loc != ppu.oam_addr);
 
@@ -267,16 +274,16 @@ static void ppu_oamdma(uint8 value)
    if ((ppu.oam_addr >> 2) & 1)
    {
       for (oam_loc = 4; oam_loc < 8; oam_loc++)
-         ppu.oam[oam_loc] = nes6502_getbyte(cpu_address++);
+         ppu.oam[oam_loc] = nes6502_getbyte(cpu_address++), oam_dirty = true; /* nesx */
       cpu_address += 248;
       for (oam_loc = 0; oam_loc < 4; oam_loc++)
-         ppu.oam[oam_loc] = nes6502_getbyte(cpu_address++);
+         ppu.oam[oam_loc] = nes6502_getbyte(cpu_address++), oam_dirty = true; /* nesx */
    }
    /* Even address in $2003 */
    else
    {
       for (oam_loc = 0; oam_loc < 8; oam_loc++)
-         ppu.oam[oam_loc] = nes6502_getbyte(cpu_address++);
+         ppu.oam[oam_loc] = nes6502_getbyte(cpu_address++), oam_dirty = true; /* nesx */
    }
 
    /* make the CPU spin for DMA cycles */
@@ -413,6 +420,7 @@ void ppu_write(uint32 address, uint8 value)
       ppu.ctrl0 = value;
 
       ppu.obj_height = (value & PPU_CTRL0F_OBJ16) ? 16 : 8;
+      oam_dirty = true; /* nesx: the lines change with the height */
       ppu.bg_base = (value & PPU_CTRL0F_BGADDR) ? 0x1000 : 0;
       ppu.obj_base = (value & PPU_CTRL0F_OBJADDR) ? 0x1000 : 0;
       ppu.vaddr_inc = (value & PPU_CTRL0F_ADDRINC) ? 32 : 1;
@@ -438,6 +446,7 @@ void ppu_write(uint32 address, uint8 value)
 
    case PPU_OAMDATA:
       ppu.oam[ppu.oam_addr++] = value;
+      oam_dirty = true; /* nesx */
       break;
 
    case PPU_SCROLL:
@@ -784,6 +793,38 @@ typedef struct obj_s
 } obj_t;
 
 /* TODO: fetch valid OAM a scanline before, like the Real Thing */
+/* nesx: each line's sprites, in OAM order, rebuilt only when OAM or the
+** sprite height changed (the old loop checked all 64 on every line). A
+** line keeps its first PPU_MAXSPRITE; oam_n counts them all (> MAX: the
+** overflow flag, as the loop set it on the 8th). */
+
+static void oam_rebuild(void)
+{
+   int sprite_num, line, h = ppu.obj_height;
+   obj_t *sprite_ptr = (obj_t *) ppu.oam;
+
+   memset(oam_n, 0, sizeof oam_n);
+   for (sprite_num = 0; sprite_num < 64; sprite_num++, sprite_ptr++)
+   {
+      uint8 sprite_y = sprite_ptr->y_loc + 1;
+      int end;
+
+      if (0 == sprite_y || sprite_y >= 240)
+         continue;
+      end = sprite_y + h;
+      if (end > 240)
+         end = 240;
+      for (line = sprite_y; line < end; line++)
+      {
+         if (oam_n[line] < PPU_MAXSPRITE)
+            oam_line[line][oam_n[line]] = (uint8) sprite_num;
+         if (oam_n[line] < 255)
+            oam_n[line]++;
+      }
+   }
+   oam_dirty = false;
+}
+
 static void ppu_renderoam(uint8 *vidbuf, int scanline)
 {
    uint8 *buf_ptr;
@@ -809,9 +850,13 @@ static void ppu_renderoam(uint8 *vidbuf, int scanline)
    vram_offset = ppu.obj_base;
    spritecount = 0;
 
-   sprite_ptr = (obj_t *) ppu.oam;
+   if (oam_dirty)
+      oam_rebuild();
+   if (scanline < 0 || scanline >= 240)
+      return;
 
-   for (sprite_num = 0; sprite_num < 64; sprite_num++, sprite_ptr++)
+   int k, nk = oam_n[scanline] < PPU_MAXSPRITE ? oam_n[scanline] : PPU_MAXSPRITE;
+   for (k = 0; k < nk; k++)
    {
       uint8 *data_ptr, *bmp_ptr;
       uint32 vram_adr;
@@ -821,13 +866,9 @@ static void ppu_renderoam(uint8 *vidbuf, int scanline)
       bool check_strike;
       int strike_pixel;
 
+      sprite_num = oam_line[scanline][k];
+      sprite_ptr = (obj_t *) ppu.oam + sprite_num;
       sprite_y = sprite_ptr->y_loc + 1;
-
-      /* Check to see if sprite is out of range */
-      if ((sprite_y > scanline) || (sprite_y <= (scanline - sprite_height))
-          || (0 == sprite_y) || (sprite_y >= 240))
-         continue;
-
       sprite_x = sprite_ptr->x_loc;
       tile_index = sprite_ptr->tile;
       attrib = sprite_ptr->atr;
