@@ -1,4 +1,4 @@
-# nesx: nofrendo's NES core for NavX
+# navx-apps-nesx: nofrendo's NES core for NavX
 
 The NES core of [nofrendo](https://github.com/nwagyu/nofrendo) (Matthew
 Conte and contributors), cut down and fixed for the NavX unit: an
@@ -23,7 +23,7 @@ NavX SDK. The NESX app (navx #83) is built on it.
 ## Licence
 
 nofrendo's core is under the GNU Library General Public License version 2
-(LGPL v2); see each file's header. Our changes to it and the `nesx/`
+(LGPL v2): [COPYING.LIB](COPYING.LIB), and each file's header. Our changes to it and the `nesx/`
 glue are under the same licence.
 
 An app that links this core statically into an OS-9 module must let its
@@ -33,6 +33,13 @@ users relink it with a changed core. NESX does it this way:
 - NESX ships its build of this source, plus the object files of its own
   code if that code stays private, so anyone can rebuild the module with
   a changed `nesx` and the NavX SDK.
+
+## Building
+
+- Native reference: `cc -O2 -w -DAUDIO=0 -Icore -Icore/nes -Icore/cpu -Icore/libsnss -Icore/sndhrdw -Inesx -o nesx-host host/main.c $(cat srcs.txt)`,
+  then `./nesx-host <rom> <frames> [every]`. It prints the frame hashes; `NESX_DUMP=<file>` writes the last frame as raw RGB.
+- For the unit: the NavX SDK builds `os9/main.c` (the test program) or an app
+  with `nesx/nesx.c` and `srcs.txt`'s files, `-DAUDIO=0`, large data.
 
 ## ROMs
 
