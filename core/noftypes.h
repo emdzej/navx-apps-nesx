@@ -27,7 +27,7 @@
 #define _TYPES_H_
 
 /* Define this if running on little-endian (x86) systems */
-#define  HOST_LITTLE_ENDIAN
+/* nesx: no host-endian code left in the core */
 
 #ifdef __GNUC__
 #define  INLINE      static inline

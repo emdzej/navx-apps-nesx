@@ -320,7 +320,7 @@ void nes_nmi(void)
    nes6502_nmi();
 }
 
-static void nes_renderframe(bool draw_flag)
+void nes_renderframe(bool draw_flag) /* nesx: the frontend runs frames */
 {
    int elapsed_cycles;
    mapintf_t *mapintf = nes.mmc->intf;
@@ -350,9 +350,16 @@ static void nes_renderframe(bool draw_flag)
       if (mapintf->hblank)
          mapintf->hblank(in_vblank);
 
-      nes.scanline_cycles += (float) NES_SCANLINE_CYCLES;
-      elapsed_cycles = nes6502_execute((int) nes.scanline_cycles);
-      nes.scanline_cycles -= (float) elapsed_cycles;
+      /* nesx: 113 2/3 cycles a line without float: 114, 114, 113 */
+      nes.scanline_frac += 2;
+      nes.scanline_cycles += 113;
+      if (nes.scanline_frac >= 3)
+      {
+         nes.scanline_frac -= 3;
+         nes.scanline_cycles++;
+      }
+      elapsed_cycles = nes6502_execute(nes.scanline_cycles);
+      nes.scanline_cycles -= elapsed_cycles;
       nes_checkfiq(elapsed_cycles);
 
       ppu_endscanline(nes.scanline);
@@ -437,8 +444,9 @@ static void mem_trash(uint8 *buffer, int length)
 {
    int i;
 
+   /* nesx: power-on RAM zeroed, so runs repeat exactly (gasm's RamState::AllZeros) */
    for (i = 0; i < length; i++)
-      buffer[i] = (uint8) rand();
+      buffer[i] = 0;
 }
 
 /* Reset NES hardware */

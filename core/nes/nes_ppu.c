@@ -210,7 +210,7 @@ static void mem_trash(uint8 *buffer, int length)
    int i;
 
    for (i = 0; i < length; i++)
-      buffer[i] = (uint8) rand();
+      buffer[i] = 0; /* nesx: zeroed, as nes.c's mem_trash */
 }
 
 /* reset state of ppu */

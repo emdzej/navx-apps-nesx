@@ -80,7 +80,8 @@ typedef struct nes_s
    int scanline;
 
    /* Timing stuff */
-   float scanline_cycles;
+   int scanline_cycles;
+   int scanline_frac; /* nesx: thirds of a cycle, so no float */
    bool autoframeskip;
 
    /* control */
@@ -107,6 +108,7 @@ extern void nes_setfiq(uint8 state);
 extern void nes_nmi(void);
 extern void nes_irq(void);
 extern void nes_emulate(void);
+extern void nes_renderframe(bool draw_flag); /* nesx */
 
 extern void nes_reset(int reset_type);
 

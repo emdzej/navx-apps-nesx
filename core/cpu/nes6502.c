@@ -1145,49 +1145,18 @@ static uint8 *null_page;
 #define  ZP_READBYTE(addr)          ram[(addr)]
 #define  ZP_WRITEBYTE(addr, value)  ram[(addr)] = (uint8) (value)
 
-#ifdef HOST_LITTLE_ENDIAN
-
-/* NOTE: following two functions will fail on architectures
-** which do not support byte alignment
-*/
+/* nesx: byte by byte, so any alignment and either endianness (MIPS I
+** traps on an unaligned halfword load). */
 INLINE uint32 zp_readword(register uint8 address)
 {
-   return (uint32) (*(uint16 *)(ram + address));
+   return (uint32) ram[address] | ((uint32) ram[(uint8) (address + 1)] << 8);
 }
 
 INLINE uint32 bank_readword(register uint32 address)
 {
-   /* technically, this should fail if the address is $xFFF, but
-   ** any code that does this would be suspect anyway, as it would
-   ** be fetching a word across page boundaries, which only would
-   ** make sense if the banks were physically consecutive.
-   */
-   return (uint32) (*(uint16 *)(cpu.mem_page[address >> NES6502_BANKSHIFT] + (address & NES6502_BANKMASK)));
+   const uint8 *p = cpu.mem_page[address >> NES6502_BANKSHIFT] + (address & NES6502_BANKMASK);
+   return (uint32) p[0] | ((uint32) p[1] << 8);
 }
-
-#else /* !HOST_LITTLE_ENDIAN */
-
-INLINE uint32 zp_readword(register uint8 address)
-{
-#ifdef TARGET_CPU_PPC
-   return __lhbrx(ram, address);
-#else /* !TARGET_CPU_PPC */
-   uint32 x = (uint32) *(uint16 *)(ram + address);
-   return (x << 8) | (x >> 8);
-#endif /* !TARGET_CPU_PPC */
-}
-
-INLINE uint32 bank_readword(register uint32 address)
-{
-#ifdef TARGET_CPU_PPC
-   return __lhbrx(cpu.mem_page[address >> NES6502_BANKSHIFT], address & NES6502_BANKMASK);
-#else /* !TARGET_CPU_PPC */
-   uint32 x = (uint32) *(uint16 *)(cpu.mem_page[address >> NES6502_BANKSHIFT] + (address & NES6502_BANKMASK));
-   return (x << 8) | (x >> 8);
-#endif /* !TARGET_CPU_PPC */
-}
-
-#endif /* !HOST_LITTLE_ENDIAN */
 
 INLINE uint8 bank_readbyte(register uint32 address)
 {
