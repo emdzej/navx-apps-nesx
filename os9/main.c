@@ -58,7 +58,9 @@ int main(int argc, char **argv) {
     nesx_frame(1, ph == 1 ? 0x08 : 0, 0);
     if (++e == every || i == quit) {
       e = 0;
-      say("frame "), dec((u_int32)i), say(" "), hex(fnv(&nesx_screen[0][0], NESX_W * NESX_H_, 0x811c9dc5u)), say("\n");
+      u_int32 h = 0x811c9dc5u;
+      for (int y = 0; y < NESX_H_; y++) h = fnv(NESX_ROW(y), NESX_W, h);
+      say("frame "), dec((u_int32)i), say(" "), hex(h), say("\n");
     }
   }
   return 0;

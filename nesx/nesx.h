@@ -30,8 +30,14 @@ int nesx_mapper(void);
  */
 void nesx_frame(int draw, unsigned pad1, unsigned pad2);
 
-/** The picture: NESX_H_ rows of NESX_W indices into nesx_palette. */
-extern unsigned char nesx_screen[NESX_H_][NESX_W];
+/**
+ * The picture: NESX_H_ rows of NESX_W indices into nesx_palette, at
+ * NESX_ROW(y). The PPU draws into the rows directly (no copy), with 8
+ * bytes of overdraw on each side, so a row is NESX_STRIDE bytes.
+ */
+#define NESX_STRIDE (NESX_W + 16)
+extern unsigned char nesx_screen[NESX_H_][NESX_STRIDE];
+#define NESX_ROW(y) (nesx_screen[y] + 8)
 /** The palette: 256 RGB triples (8 bits each), for every index nesx_screen holds. */
 const unsigned char *nesx_palette(void);
 

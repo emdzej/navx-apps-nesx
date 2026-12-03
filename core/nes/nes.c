@@ -326,12 +326,10 @@ void nes_renderframe(bool draw_flag) /* nesx: the frontend runs frames */
    mapintf_t *mapintf = nes.mmc->intf;
    int in_vblank = 0;
 
-   uint8 scanline[NES_SCREEN_WIDTH+16] __attribute__((aligned(4))); /* nesx: the PPU stores words at scanline + 8 */
-
    while (262 != nes.scanline)
    {
-      ppu_scanline(scanline+8, nes.scanline, draw_flag);
-      ppu_scanline_blit(scanline, nes.scanline, draw_flag);
+      /* nesx: straight into the picture's row (nesx_line), no copy */
+      ppu_scanline(nesx_line(nes.scanline, draw_flag), nes.scanline, draw_flag);
 
       if (241 == nes.scanline)
       {

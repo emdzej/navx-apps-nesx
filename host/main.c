@@ -21,13 +21,17 @@ int main(int argc, char **argv) {
   for (int i = 1; i <= quit; i++) {
     unsigned pad = (i / 30) % 4 == 1 ? 0x08 : 0; /* press Start now and then, so games leave their title */
     nesx_frame(1, pad, 0);
-    if (i % every == 0 || i == quit) printf("frame %d %08x\n", i, fnv(&nesx_screen[0][0], NESX_W * NESX_H_, 0x811c9dc5u));
+    if (i % every == 0 || i == quit) {
+      unsigned h = 0x811c9dc5u;
+      for (int y = 0; y < NESX_H_; y++) h = fnv(NESX_ROW(y), NESX_W, h);
+      printf("frame %d %08x\n", i, h);
+    }
   }
   const char *dump = getenv("NESX_DUMP"); /* the last frame as raw RGB, 256 x 240 */
   if (dump && (f = fopen(dump, "wb"))) {
     const unsigned char *pal = nesx_palette();
     for (int y = 0; y < NESX_H_; y++)
-      for (int x = 0; x < NESX_W; x++) fwrite(pal + nesx_screen[y][x] * 3, 1, 3, f);
+      for (int x = 0; x < NESX_W; x++) fwrite(pal + NESX_ROW(y)[x] * 3, 1, 3, f);
     fclose(f);
   }
   return 0;

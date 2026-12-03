@@ -15,7 +15,8 @@
 #include "gui.h"
 #include "nesx.h"
 
-unsigned char nesx_screen[NESX_H_][NESX_W];
+unsigned char nesx_screen[NESX_H_][NESX_STRIDE] __attribute__((aligned(4)));
+static unsigned char scratch[NESX_STRIDE] __attribute__((aligned(4))); /* the lines not drawn */
 
 static nes_t *machine;
 static const unsigned char *rom_bytes;
@@ -60,10 +61,9 @@ void vid_setpalette(rgb_t *pal) { /* the PPU's 256 entries (64 colours, three ti
   for (int i = 0, k = 0; i < 256; i++, k += 3) pal_rgb[k] = (unsigned char)pal[i].r, pal_rgb[k + 1] = (unsigned char)pal[i].g, pal_rgb[k + 2] = (unsigned char)pal[i].b;
 }
 
-/* the core draws a line into a buffer with 8 pixels of overdraw each side */
-void ppu_scanline_blit(uint8_t *line, int scanline, bool draw_flag) {
-  if (!draw_flag || scanline < 0 || scanline >= NESX_H_) return;
-  memcpy(nesx_screen[scanline], line + 8, NESX_W);
+/* Where the core draws a line: its row of the picture, or scratch (8 bytes of overdraw on each side). */
+uint8 *nesx_line(int scanline, bool draw_flag) {
+  return draw_flag && scanline >= 0 && scanline < NESX_H_ ? NESX_ROW(scanline) : scratch + 8;
 }
 
 
