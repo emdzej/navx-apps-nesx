@@ -9,3 +9,7 @@ games disc) is private in navx-apps and builds this tree as a sibling (`NESX_DIR
 - `host/`: the native reference that prints frame hashes: the unit build must match it frame for frame.
 - Build and test through navx-apps (`node tools/build.mjs nesx`, its tests); one concern per commit, push each tested
   increment.
+
+## Before a push
+
+No CI here, so the local check is the only one: `node tools/build.mjs nesx` in navx-apps and the host reference. Push only when it passes.
